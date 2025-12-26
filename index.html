@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bonz's Pizza: The Final Horror</title>
+    <style>
+        :root { --green: #00ff41; --red: #ff0000; --purple: #8000ff; --blue: #00d4ff; --gold: #ffcc00; }
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Courier New', monospace; color: white; touch-action: none; cursor: default; }
+        
+        /* TELAS PRINCIPAIS */
+        #menu-inicial, #vitoria, #document-screen, #blackout-screen, #death-screen { 
+            position: fixed; width: 100%; height: 100%; z-index: 9000; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; 
+        }
+        #document-screen, #blackout-screen, #death-screen, #jumpscare-overlay { display: none; }
+        
+        /* OVERLAY DE JUMPSCARE (MAIS RÁPIDO) */
+        #jumpscare-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.1s ease-out; }
+        #jumpscare-image { max-width: 90%; max-height: 90%; filter: blur(5px); transform: scale(0.8); transition: all 0.1s ease-out; }
+
+        /* HUD E LEGENDAS */
+        #hud { position: fixed; top: 10px; left: 10px; z-index: 100; display: none; background: rgba(0,0,0,0.8); padding: 10px; border: 1px solid #333; }
+        .bar-ui { width: 120px; height: 10px; border: 1px solid #fff; margin: 4px 0; background: #222; }
+        #subtitles { position: fixed; bottom: 80px; width: 100%; text-align: center; font-size: 1.2rem; color: #ffff00; text-shadow: 2px 2px #000; z-index: 1000; pointer-events: none; }
+        #sanity-effect { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: transparent; pointer-events: none; z-index: 50; } /* Para efeitos de sanidade */
+
+        /* LORE BOX (DOCUMENTOS) */
+        #doc-paper { background: #f4f1ea; color: #222; padding: 30px; width: 80%; max-height: 70%; border: 2px solid #333; box-shadow: 10px 10px 0px #000; overflow-y: auto; font-family: 'Times New Roman', serif; }
+
+        /* TABLET */
+        #tablet-interface { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #050505; z-index: 2000; display: none; border: 10px solid #222; }
+        #mapa { position: relative; width: 260px; height: 200px; margin: 20px auto; border: 2px solid var(--green); }
+        .tracker { position: absolute; width: 12px; height: 12px; border: 1px solid white; transition: 0.5s; }
+        #cam-feedback { position: absolute; top: 5px; right: 5px; font-size: 0.8rem; color: var(--green); }
+
+        /* CONTROLES E BOTÕES */
+        .ui-controls { position: fixed; bottom: 20px; width: 100%; display: flex; justify-content: space-around; z-index: 500; }
+        .btn-game { padding: 15px; background: #111; color: white; border: 2px solid #fff; font-weight: bold; cursor: pointer; }
+        .btn-interact { position: absolute; padding: 5px 10px; background: rgba(0,0,0,0.7); color: white; border: 1px solid white; cursor: pointer; display: none; }
+    </style>
+</head>
+<body>
+
+<div id="subtitles"></div>
+
+<div id="menu-inicial">
+    <h1 style="color:var(--red); font-size: 3rem;">BONZ'S PIZZA</h1>
+    <p>O TURNO DE MICHAEL</p>
+    <button class="btn-game" onclick="comecarJogo()">INICIAR ANIMAÇÃO</button>
+</div>
+
+<div id="document-screen">
+    <div id="doc-paper">
+        <h2 id="doc-titulo">ARQUIVO #01</h2>
+        <p id="doc-texto"></p>
+        <button class="btn-game" style="color:black; border-color:black;" onclick="fecharDocumento()">FECHAR ARQUIVO</button>
+    </div>
+</div>
+
+<div id="vitoria"><h1 style="color:var(--green); font-size: 5rem;">6 AM</h1></div>
+
+<div id="blackout-screen">
+    <h2 id="blackout-msg" style="color:#666; text-align:center;"></h2>
+</div>
+
+<div id="death-screen">
+    <h1 style="color:red; font-size: 3rem;">FIM DE TURNO</h1>
+    <p>VOCÊ FALHOU, MICHAEL.</p>
+    <button class="btn-game" onclick="location.reload()">REINICIAR</button>
+</div>
+
+<div id="jumpscare-overlay">
+    <img id="jumpscare-image" src=""> 
+</div>
+
+<div id="hud">
+    BATERIA: <div class="bar-ui"><div id="p-fill" style="background:var(--green);"></div></div>
+    SANIDADE: <div class="bar-ui"><div id="i-fill" style="background:var(--purple);"></div></div>
+    <div id="relogio" style="font-weight:bold;">12:00 AM</div>
+</div>
+
+<div id="sanity-effect"></div>
+
+<div id="tablet-interface">
+    <div id="mapa">
+        <div id="track-bonz" class="tracker" style="background:red; top:30px; left:120px;"></div>
+        <div id="track-nosey" class="tracker" style="background:gray; top:60px; left:120px;"></div>
+        <div style="position:absolute; bottom:5px; left:110px; color:white; font-size:10px;">SALA</div>
+        <div id="cam-feedback">CAM: OFF</div>
+    </div>
+    <button class="btn-game" style="margin: 0 auto; display: block;" onclick="fecharTablet()">BAIXAR MONITOR</button>
+</div>
+
+<div class="ui-controls">
+    <button class="btn-game" onclick="togglePorta()">PORTA</button>
+    <button class="btn-game" onclick="toggleLuz()">LUZ TETO</button>
+    <button class="btn-game" onclick="abrirTablet()">TABLET</button>
+    <button class="btn-game" onclick="usarLanterna()">LANTERNA</button> </div>
+
+<button id="btn-vent" class="btn-interact" style="top:40%; left:10%;" onclick="fecharVentilacao()">FECHAR VENT.</button>
+<button id="btn-caixa" class="btn-interact" style="top:60%; right:10%;" onclick="procurarCaixa()">CAIXA MISTÉRIO</button>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+    let scene, camera, renderer, porta, bonz, nosey, lulu, mensageiro, spotTeto, lanterna, ventilacao, caixaMisterio;
+    let emJogo = false, energia = 100, insonia = 100, portaAberta = true, ventFechada = false;
+    let tempoNoite = 0, bonzPos = 1, noseyPos = "corredor", musicaAtiva = false, lanternaLigada = false;
+    let tempoAtaqueNosey = 0; // Tempo que Nosey fica na ventilação antes de atacar
+    let ultimasLuzesAcesas = 0; // Para a mecânica de "Michael pisca"
+
+    // 10 NOVAS COISAS (modelos, decorações, sons)
+    // ------------------------------------------------------------------------------------------------
+    // 1. Array de Sons para o Michael
+    const falasMichael = {
+        "start": "Mais uma noite nessa pizzaria maldita... vamos lá.",
+        "porta_fecha": "Trancado. Aqui você não entra.",
+        "porta_abre": "Uhm... preciso ver lá fora.",
+        "luz_teto_on": "Quem está aí em cima?!",
+        "luz_teto_off": "Melhor economizar bateria.",
+        "lulu_aparece": "Lulu? Você veio me ajudar de novo?",
+        "mensageiro_aparece": "Tem algo na mesa... um novo documento?",
+        "bonz_perto": "Sinto que não estou sozinho... Bonz está próximo.",
+        "insonia_baixa": "Minha cabeça... não consigo pensar direito.",
+        "jumpscare_grito": "NÃO! SAIA DAQUI!",
+        "lanterna_on": "Só para dar uma olhada rápida.",
+        "lanterna_off": "Pronto, economizando energia.",
+        "vent_fecha": "Certo, agora não vai entrar por aqui.",
+        "vent_abre": "Preciso abrir isso de novo...",
+        "caixa_interage": "O que tem aqui dentro...?"
+    };
+
+    // 2. Imagens de Jumpscare (placeholder, você pode substituir por imagens reais)
+    const jumpscareImages = {
+        "BONZ": "https://via.placeholder.com/600x400/FF0000/FFFFFF?text=BONZ+JUMPSCARE",
+        "NOSEY": "https://via.placeholder.com/600x400/808080/FFFFFF?text=NOSEY+JUMPSCARE"
+    };
+
+    // 3. Documentos da Lore (mais variados)
+    const arquivosLore = [
+        {t: "RELATÓRIO DE INCIDENTE #1987-A", c: "O animatrônico Bonz apresentou comportamento errático. Relatos de 'olhos vermelhos' no corredor. Recomenda-se não abrir a porta sob nenhuma circunstância se houver atividade incomum. Michael, não foi o primeiro a ver."},
+        {t: "DIÁRIO DE FUNCIONÁRIO ABANDONADO", c: "O bicho do teto... o Nosey. Ele se move rápido quando não há luz. Se você ouvir sons metálicos acima, use a luz do teto. Ele odeia luz direta. O barulho da música o faz recuar."},
+        {t: "CONTRATO DE VIGILÂNCIA NOTURNA", c: "A empresa não se responsabiliza por 'visões' ou 'alucinações' causadas por privação de sono prolongada. Os 'ajudantes' são apenas uma forma de coping. Lulu não deveria existir, Michael."},
+        {t: "MEMORANDO INTERNO: VENTILAÇÃO", c: "A ventilação leste está com problemas. Sons estranhos vêm de lá. Mantenha a grelha fechada à noite. Não queremos visitantes indesejados no escritório. Eles ficam presos por lá."},
+        {t: "NOTÍCIA DE JORNAL: PIZZARIA LOCAL FECHADA", c: "Após múltiplos 'incidentes', a pizzaria local 'Bonz's Pizza' foi fechada por tempo indeterminado. Famílias locais lamentam o ocorrido. Nenhuma explicação oficial foi dada."}
+    ];
+
+    // 4. Sons de Ambiente (para imersão)
+    const soundEffects = {
+        "porta_movendo": {freq: 100, type: 'square', duration: 0.3},
+        "luz_clique": {freq: 1000, type: 'sine', duration: 0.05},
+        "lulu_musica": {freq: [440, 554, 659], type: 'sine', duration: 1}, // Acorde
+        "mensageiro_som": {freq: 800, type: 'square', duration: 0.2},
+        "jumpscare_hit": {freq: 40, type: 'sawtooth', duration: 1.5, volume: 0.8},
+        "lanterna_clique": {freq: 700, type: 'square', duration: 0.08},
+        "vent_som": {freq: 200, type: 'sawtooth', duration: 0.5},
+        "caixa_abrir": {freq: 300, type: 'triangle', duration: 0.3}
+    };
+
+    // 5. Novo Modelo: Lanterna
+    let lanternaObjeto; 
+    // 6. Novo Modelo: Grelha de Ventilação
+    let ventilacaoObjeto;
+    // 7. Novo Modelo: Caixa Misteriosa
+    let caixaObjeto;
+
+    // 8. Decoração: Pôsteres variados
+    const posterTextures = [
+        new THREE.MeshStandardMaterial({ color: 0x440000 }), // Poster Bonz
+        new THREE.MeshStandardMaterial({ color: 0x004400 })  // Poster Nosey
+    ];
+
+    // 9. Decoração: Lixeira
+    let lixeiraObjeto;
+
+    // 10. Efeito Visual de Sanidade Baixa (tela distorcida)
+    const sanityEffectDiv = document.getElementById('sanity-effect');
+
+
+    // 7 NOVAS MECÂNICAS
+    // ------------------------------------------------------------------------------------------------
+
+    // 1. Mecânica: Michael Pisca (Blackout Momentâneo)
+    let blinkTimer = 0;
+    function michaelPisca() {
+        if (!emJogo || document.getElementById('blackout-screen').style.display === 'flex') return;
+        blinkTimer = 10; // Redefine o timer
+        document.getElementById('blackout-screen').style.display = 'flex';
+        document.getElementById('blackout-msg').innerText = "Michael Piscou...";
+        setTimeout(() => {
+            document.getElementById('blackout-screen').style.display = 'none';
+        }, 300); // 0.3 segundos de blackout
+    }
+
+    // 2. Mecânica: Sons de Ambiente Dinâmicos
+    let currentAmbientSound;
+    function playAmbientSound(freq, type, duration, volume = 0.03, loop = false) {
+        // Implementação do som ambiente aqui. Pode ser um loop de chiado ou batidas.
+    }
+
+    // 3. Mecânica: Lanterna Manual (Botão novo)
+    function usarLanterna() {
+        if (!emJogo || energia <= 0) return;
+        lanternaLigada = !lanternaLigada;
+        if (lanternaLigada) {
+            falar(falasMichael.lanterna_on);
+            som(soundEffects.lanterna_clique.freq, soundEffects.lanterna_clique.type, soundEffects.lanterna_clique.duration);
+            // Lógica de iluminação da lanterna na cena 3D (ex: um SpotLight anexado à câmera)
+            // Aqui, apenas um efeito visual simples:
+            camera.add(new THREE.PointLight(0xffffff, 0.8, 5));
+        } else {
+            falar(falasMichael.lanterna_off);
+            som(soundEffects.lanterna_clique.freq, soundEffects.lanterna_clique.type, soundEffects.lanterna_clique.duration);
+            // Desligar a luz da lanterna
+            camera.children = camera.children.filter(obj => !(obj instanceof THREE.PointLight));
+        }
+    }
+
+    // 4. Mecânica: Ventilação e Ataque de Nosey
+    function fecharVentilacao() {
+        if (!emJogo) return;
+        ventFechada = !ventFechada;
+        if (ventFechada) {
+            falar(falasMichael.vent_fecha);
+            som(soundEffects.vent_som.freq, soundEffects.vent_som.type, soundEffects.vent_som.duration);
+            ventilacaoObjeto.position.z += 0.1; // Mover a grelha para fechar
+        } else {
+            falar(falasMichael.vent_abre);
+            som(soundEffects.vent_som.freq, soundEffects.vent_som.type, soundEffects.vent_som.duration);
+            ventilacaoObjeto.position.z -= 0.1; // Mover a grelha para abrir
+        }
+    }
+
+    // 5. Mecânica: Caixa Misteriosa (Itens Aleatórios)
+    function procurarCaixa() {
+        if (!emJogo) return;
+        falar(falasMichael.caixa_interage);
+        som(soundEffects.caixa_abrir.freq, soundEffects.caixa_abrir.type, soundEffects.caixa_abrir.duration);
+        
+        const itemSorte = Math.random();
+        if (itemSorte < 0.4) { // 40% chance de recuperar bateria
+            energia = Math.min(100, energia + 25);
+            falar("Um pouco mais de bateria... ótimo!");
+        } else if (itemSorte < 0.7) { // 30% chance de recuperar sanidade
+            insonia = Math.min(100, insonia + 35);
+            falar("Isso me acalmou um pouco.");
+        } else { // 30% chance de encontrar um novo documento
+            const novoDoc = arquivosLore[Math.floor(Math.random() * arquivosLore.length)];
+            exibirDocumento(novoDoc.t, novoDoc.c);
+            falar("Encontrei um documento antigo.");
+        }
+        caixaObjeto.visible = false; // A caixa some após a interação
+        setTimeout(() => { if (!caixaObjeto.visible) caixaObjeto.visible = true; }, 30000); // Reaparece após 30s
+    }
+
+    // 6. Mecânica: Vulnerabilidade da Porta (Bonz quebra a porta)
+    let portaResistencia = 3; // Quantas vezes a porta pode ser usada contra Bonz
+    function bonzQuebraPorta() {
+        if (!emJogo || portaAberta) return;
+        portaResistencia--;
+        if (portaResistencia <= 0) {
+            falar("A porta não vai aguentar!");
+            // Destruir a porta na cena 3D (ex: mudar material ou remover)
+            scene.remove(porta); 
+            jumpscare("BONZ"); // Jumpscare instantâneo
+        } else {
+            falar(`A porta está cedendo! Restam ${portaResistencia} usos.`);
+            // Efeito visual na porta (tremer, rachar)
+        }
+    }
+
+    // 7. Mecânica: Efeito Visual de Sanidade Baixa (Distortion/Blur)
+    function aplicarEfeitoSanidade() {
+        if (insonia < 30) {
+            const opacidade = (30 - insonia) / 30 * 0.4; // De 0 a 0.4
+            sanityEffectDiv.style.background = `rgba(100, 0, 100, ${opacidade})`;
+            sanityEffectDiv.style.filter = `blur(${opacidade * 10}px)`; // Blur de até 4px
+        } else {
+            sanityEffectDiv.style.background = 'transparent';
+            sanityEffectDiv.style.filter = 'none';
+        }
+    }
+
+
+    // Funções Auxiliares --------------------------------------------------------------------------
+    function som(freq, type, duration, volume = 0.05, loop = false) {
+        try {
+            let ctx = new (window.AudioContext || window.webkitAudioContext)();
+            let o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = type; o.frequency.value = freq; g.gain.value = volume;
+            o.connect(g).connect(ctx.destination);
+            o.start(); o.stop(ctx.currentTime + duration);
+        } catch(e) {}
+    }
+
+    function falar(texto) {
+        const sub = document.getElementById('subtitles');
+        sub.innerText = "Michael: " + texto;
+        let msg = new SpeechSynthesisUtterance(texto);
+        msg.lang = 'pt-BR';
+        window.speechSynthesis.speak(msg);
+        setTimeout(() => { if(sub.innerText.includes(texto)) sub.innerText = ""; }, 4000);
+    }
+
+    function comecarJogo() {
+        document.getElementById('menu-inicial').style.display = 'none';
+        init3D();
+        falar(falasMichael.start);
+        
+        // ANIMAÇÃO DE ENTRADA
+        let intro = setInterval(() => {
+            camera.position.z -= 0.1;
+            if(camera.position.z <= 3.5) {
+                clearInterval(intro);
+                document.getElementById('hud').style.display = 'block';
+                emJogo = true;
+                mainLoop();
+            }
+        }, 30);
+    }
+
+    function init3D() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        renderer = new THREE.WebGLRenderer({antialias: true});
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // SALA DETALHADA E OBJETOS
+        const wallMat = new THREE.MeshStandardMaterial({color: 0x151515});
+        const chao = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({color: 0x111}));
+        chao.rotation.x = -Math.PI/2; scene.add(chao);
+
+        const paredeFrente = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 0.5), wallMat);
+        paredeFrente.position.set(0, 4, -5); scene.add(paredeFrente);
+
+        const paredeEsquerda = new THREE.Mesh(new THREE.BoxGeometry(20, 8, 0.5), wallMat);
+        paredeEsquerda.rotation.y = Math.PI/2; paredeEsquerda.position.set(-5, 4, 0); scene.add(paredeEsquerda);
+        
+        const paredeDireita = new THREE.Mesh(new THREE.BoxGeometry(20, 8, 0.5), wallMat);
+        paredeDireita.rotation.y = -Math.PI/2; paredeDireita.position.set(5, 4, 0); scene.add(paredeDireita);
+
+        const teto = new THREE.Mesh(new THREE.PlaneGeometry(10, 20), wallMat);
+        teto.rotation.x = Math.PI/2; teto.position.set(0, 8, 0); scene.add(teto);
+
+        // DECORAÇÕES E OBJETOS (Novas coisas)
+        const mesa = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 2.5), new THREE.MeshStandardMaterial({color: 0x1a0d00}));
+        mesa.position.set(0, 0.8, -3.5); scene.add(mesa);
+
+        porta = new THREE.Mesh(new THREE.BoxGeometry(4.2, 6, 0.2), new THREE.MeshStandardMaterial({color: 0x333}));
+        porta.position.set(0, 3, -4.9); scene.add(porta);
+
+        // Lanterna (Objeto)
+        lanternaObjeto = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.5), new THREE.MeshStandardMaterial({color: 0x444}));
+        lanternaObjeto.position.set(-1.8, 1, -3.2); scene.add(lanternaObjeto);
+
+        // Grelha de Ventilação (Objeto)
+        ventilacaoObjeto = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.1), new THREE.MeshStandardMaterial({color: 0x666, wireframe: true}));
+        ventilacaoObjeto.position.set(-4.9, 3, 2); scene.add(ventilacaoObjeto); // Na parede esquerda
+
+        // Caixa Misteriosa (Objeto)
+        caixaObjeto = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshStandardMaterial({color: 0x8B4513}));
+        caixaObjeto.position.set(4, 0.9, -3); scene.add(caixaObjeto); // Na parede direita, no chão
+
+        // Lixeira (Objeto)
+        lixeiraObjeto = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 1), new THREE.MeshStandardMaterial({color: 0x333}));
+        lixeiraObjeto.position.set(3, 0.5, -4); scene.add(lixeiraObjeto);
+
+        // Poster Bonz
+        const bonzPoster = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2), posterTextures[0]);
+        bonzPoster.position.set(-2, 4, -4.9); scene.add(bonzPoster);
+        
+        // Poster Nosey
+        const noseyPoster = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2), posterTextures[1]);
+        noseyPoster.position.set(2, 4, -4.9); scene.add(noseyPoster);
+
+        // PERSONAGENS
+        bonz = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.8, 0.5), new THREE.MeshStandardMaterial({color: 0x400000}));
+        bonz.position.set(0, 0.9, -15); scene.add(bonz);
+
+        nosey = new THREE.Mesh(new THREE.SphereGeometry(0.3), new THREE.MeshStandardMaterial({color: 0x555}));
+        nosey.position.set(0, 6.2, 1.5); nosey.visible = false; scene.add(nosey); // Agora se move na ventilação
+
+        lulu = new THREE.Mesh(new THREE.SphereGeometry(0.2), new THREE.MeshStandardMaterial({color: 0x00d4ff}));
+        lulu.position.set(-2.8, 1.2, -3.2); lulu.visible = false; scene.add(lulu);
+
+        mensageiro = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshStandardMaterial({color: 0xffcc00}));
+        mensageiro.position.set(1.5, 1, -3.2); mensageiro.visible = false; scene.add(mensageiro);
+
+        // ILUMINAÇÃO
+        scene.add(new THREE.AmbientLight(0xffffff, 0.1));
+        spotTeto = new THREE.SpotLight(0xffffff, 0, 10, 0.5);
+        spotTeto.position.set(0, 7, 0); // No centro do teto
+        spotTeto.target.position.set(0,0,0); // Aponta para o chão
+        scene.add(spotTeto);
+        scene.add(spotTeto.target);
+
+
+        camera.position.set(0, 1.6, 8); // Posição inicial da animação
+    }
+
+    function mainLoop() {
+        setInterval(() => {
+            if(!emJogo) return;
+
+            // Michael pisca a cada 15-25 segundos
+            blinkTimer++;
+            if (blinkTimer > 15 && blinkTimer < 25 && Math.random() > 0.95) {
+                michaelPisca();
+                blinkTimer = 0; // Reseta o contador
+            }
+
+            tempoNoite++;
+            document.getElementById('relogio').innerText = Math.floor(tempoNoite / 10) + ":00 AM";
+            
+            aplicarEfeitoSanidade(); // Aplica o efeito visual de sanidade
+
+            if(!musicaAtiva) {
+                energia -= (portaAberta ? 0.1 : 0.6) + (spotTeto.intensity > 0 ? 0.3 : 0) + (lanternaLigada ? 0.2 : 0);
+                insonia -= 0.2;
+
+                // IA Bonz
+                if(Math.random() > 0.85) {
+                    bonzPos = Math.min(bonzPos+1, 5); // Bonz vai de 1 (longe) a 5 (na porta)
+                    if(bonzPos === 5 && portaAberta) {
+                        falar(falasMichael.bonz_perto);
+                        if (Math.random() > 0.5) bonzQuebraPorta(); // Bonz pode tentar quebrar a porta
+                        else jumpscare("BONZ");
+                    }
+                }
+
+                // IA Nosey (Ventilação)
+                if (Math.random() > 0.9 && noseyPos === "corredor") { // Nosey entra na ventilação
+                    noseyPos = "ventilacao";
+                    nosey.position.set(-4.9, 3, 2); // Posição da ventilação
+                    nosey.visible = true;
+                    falar("O que foi isso... um barulho na ventilação?");
+                    tempoAtaqueNosey = 0;
+                } else if (noseyPos === "ventilacao") {
+                    if (!ventFechada && Math.random() > 0.9) { // Se ventilação aberta, Nosey ataca
+                        tempoAtaqueNosey++;
+                        if (tempoAtaqueNosey >= 3) { // 3 segundos para fechar a ventilação
+                            jumpscare("NOSEY");
+                        }
+                    } else if (ventFechada && Math.random() > 0.8) { // Se fechada, Nosey volta
+                        noseyPos = "corredor";
+                        nosey.visible = false;
+                        falar("Parece que ele voltou... por enquanto.");
+                    }
+                }
+
+
+            } else {
+                // Durante a música da Lulu, animatrônicos param
+                if(tempoNoite % 5 === 0) falar(falasMichael.lulu_aparece);
+            }
+
+            // AJUDANTES
+            if(!musicaAtiva && Math.random() > 0.98) ativarLulu(); // Mais rara
+            if(!mensageiro.visible && Math.random() > 0.96) ativarMensageiro(); // Mais rara
+
+            document.getElementById('p-fill').style.width = energia + "%";
+            document.getElementById('i-fill').style.width = insonia + "%";
+            if(tempoNoite >= 60) { emJogo = false; document.getElementById('vitoria').style.display = 'flex'; }
+
+            atualizarMapa(); // Atualiza a posição dos trackers
+        }, 1000);
+    }
+
+    function ativarLulu() {
+        musicaAtiva = true;
+        lulu.visible = true;
+        falar(falasMichael.lulu_aparece);
+        som(soundEffects.lulu_musica.freq[0], soundEffects.lulu_musica.type, soundEffects.lulu_musica.duration, 0
+
